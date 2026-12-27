@@ -15,9 +15,11 @@ pub enum TokenKind {
     If,
     Else,
     While,
+    For,
     Return,
     Break,
     Continue,
+    In,
     True,
     False,
 
@@ -38,6 +40,8 @@ pub enum TokenKind {
     PipePipe,
     Arrow,
     Dot,
+    DotDot,
+    DotDotEq,
 
     LeftParen,
     RightParen,
@@ -93,7 +97,20 @@ impl<'a> Lexer<'a> {
                 ',' => self.single(TokenKind::Comma),
                 ';' => self.single(TokenKind::Semicolon),
                 ':' => self.single(TokenKind::Colon),
-                '.' => self.single(TokenKind::Dot),
+                '.' => {
+                    self.pos += 1;
+                    if self.peek_byte() == Some(b'.') {
+                        self.pos += 1;
+                        if self.peek_byte() == Some(b'=') {
+                            self.pos += 1;
+                            TokenKind::DotDotEq
+                        } else {
+                            TokenKind::DotDot
+                        }
+                    } else {
+                        TokenKind::Dot
+                    }
+                }
                 '+' => self.single(TokenKind::Plus),
                 '*' => self.single(TokenKind::Star),
                 '%' => self.single(TokenKind::Percent),
@@ -271,6 +288,8 @@ impl<'a> Lexer<'a> {
             "if" => TokenKind::If,
             "else" => TokenKind::Else,
             "while" => TokenKind::While,
+            "for" => TokenKind::For,
+            "in" => TokenKind::In,
             "return" => TokenKind::Return,
             "break" => TokenKind::Break,
             "continue" => TokenKind::Continue,

@@ -278,6 +278,14 @@ impl<'a> MirBuilder<'a> {
             Stmt::While {
                 condition, body, ..
             } => self.lower_while(condition, body),
+            Stmt::For {
+                var,
+                start,
+                end,
+                inclusive,
+                body,
+                ..
+            } => self.lower_for(var, start, end, *inclusive, body),
             Stmt::Return { value, span } => {
                 let return_value = match value {
                     Some(expression) => {
@@ -362,6 +370,72 @@ impl<'a> MirBuilder<'a> {
         self.loop_stack.pop();
         result?;
         self.ensure_jump(condition_block)?;
+        self.current = end_block;
+        Ok(())
+    }
+
+    fn lower_for(
+        &mut self,
+        var: &str,
+        start: &Expr,
+        end: &Expr,
+        inclusive: bool,
+        body: &[Stmt],
+    ) -> Result<()> {
+        let (start_operand, _) = self.lower_expr(start)?;
+        self.emit(MirInstruction::Let {
+            name: var.to_string(),
+            ty: ValueType::I64,
+            mutable: true,
+            value: start_operand,
+        });
+
+        let condition_block = self.fresh_block();
+        let body_block = self.fresh_block();
+        let increment_block = self.fresh_block();
+        let end_block = self.fresh_block();
+        self.set_terminator(MirTerminator::Jump(condition_block))?;
+
+        self.current = condition_block;
+        let (end_operand, _) = self.lower_expr(end)?;
+        let cond_temp = self.fresh_temp(ValueType::Bool);
+        self.emit(MirInstruction::Binary {
+            result: cond_temp,
+            op: if inclusive { MirBinaryOp::LessEqual } else { MirBinaryOp::Less },
+            left: MirOperand::Local(var.to_string()),
+            right: end_operand,
+            ty: ValueType::Bool,
+        });
+        self.set_terminator(MirTerminator::Branch {
+            condition: MirOperand::Temp(cond_temp),
+            then_block: body_block,
+            else_block: end_block,
+        })?;
+
+        self.loop_stack.push(LoopBlocks {
+            continue_block: increment_block,
+            break_block: end_block,
+        });
+        self.current = body_block;
+        let result = self.lower_statements(body);
+        self.loop_stack.pop();
+        result?;
+        self.ensure_jump(increment_block)?;
+
+        self.current = increment_block;
+        let inc_temp = self.fresh_temp(ValueType::I64);
+        self.emit(MirInstruction::Binary {
+            result: inc_temp,
+            op: MirBinaryOp::Add,
+            left: MirOperand::Local(var.to_string()),
+            right: MirOperand::Constant(MirConstant::I64(1)),
+            ty: ValueType::I64,
+        });
+        self.emit(MirInstruction::Assign {
+            name: var.to_string(),
+            value: MirOperand::Temp(inc_temp),
+        });
+        self.set_terminator(MirTerminator::Jump(condition_block))?;
         self.current = end_block;
         Ok(())
     }

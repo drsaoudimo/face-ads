@@ -239,6 +239,35 @@ impl TypeChecker<'_> {
                 self.loop_depth -= 1;
                 result
             }
+            Stmt::For {
+                var,
+                var_span,
+                start,
+                end,
+                body,
+                ..
+            } => {
+                let start_type = self.check_expr(start)?;
+                let end_type = self.check_expr(end)?;
+                if !matches!(start_type, ValueType::I32 | ValueType::I64 | ValueType::U8 | ValueType::Unknown) {
+                    return Err(MathlogError::at("for-loop start must be an integer", start.span()));
+                }
+                if !matches!(end_type, ValueType::I32 | ValueType::I64 | ValueType::U8 | ValueType::Unknown) {
+                    return Err(MathlogError::at("for-loop end must be an integer", end.span()));
+                }
+                let loop_ty = if start_type == ValueType::Unknown || end_type == ValueType::Unknown {
+                    ValueType::I64
+                } else {
+                    common_integer_type(&start_type, &end_type)
+                };
+                self.loop_depth += 1;
+                self.scopes.push(HashMap::new());
+                self.define(var, loop_ty, false, *var_span)?;
+                let result = self.check_statements(body);
+                self.scopes.pop();
+                self.loop_depth -= 1;
+                result
+            }
             Stmt::Return { value, span } => {
                 let Some(function) = self.current_function.clone() else {
                     return Err(MathlogError::at(

@@ -61,6 +61,9 @@ impl Parser {
         if self.check(&TokenKind::While) {
             return self.parse_while();
         }
+        if self.check(&TokenKind::For) {
+            return self.parse_for();
+        }
         if self.check(&TokenKind::Return) {
             return self.parse_return();
         }
@@ -197,6 +200,30 @@ impl Parser {
             condition,
             body,
             span: while_token.span.merge(body_span),
+        })
+    }
+
+    fn parse_for(&mut self) -> Result<Stmt> {
+        let for_token = self.expect(TokenKind::For, "'for'")?;
+        let var = self.expect_identifier("loop variable")?;
+        self.expect(TokenKind::In, "'in' after loop variable")?;
+        let start = self.parse_expression()?;
+        let inclusive = if self.consume(&TokenKind::DotDotEq) {
+            true
+        } else {
+            self.expect(TokenKind::DotDot, "'..' or '..=' after start expression")?;
+            false
+        };
+        let end = self.parse_expression()?;
+        let (body, body_span) = self.parse_block()?;
+        Ok(Stmt::For {
+            var: var.0,
+            var_span: var.1,
+            start: Box::new(start),
+            end: Box::new(end),
+            inclusive,
+            body,
+            span: for_token.span.merge(body_span),
         })
     }
 

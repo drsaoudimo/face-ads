@@ -110,6 +110,16 @@ impl SemanticAnalyzer {
                     self.loop_depth -= 1;
                     result?;
                 }
+                Stmt::For {
+                    start, end, body, ..
+                } => {
+                    self.check_expr(start)?;
+                    self.check_expr(end)?;
+                    self.loop_depth += 1;
+                    let result = self.check_statements(body, false);
+                    self.loop_depth -= 1;
+                    result?;
+                }
                 Stmt::Return { value, .. } => {
                     if self.function_depth == 0 {
                         return Err(MathlogError::at(
@@ -213,6 +223,7 @@ pub fn always_returns(statements: &[Stmt]) -> bool {
             | Stmt::Expr(_)
             | Stmt::Function(_)
             | Stmt::While { .. }
+            | Stmt::For { .. }
             | Stmt::Break { .. }
             | Stmt::Continue { .. } => false,
         };

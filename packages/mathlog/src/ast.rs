@@ -30,6 +30,15 @@ pub enum Stmt {
         body: Vec<Stmt>,
         span: Span,
     },
+    For {
+        var: String,
+        var_span: Span,
+        start: Box<Expr>,
+        end: Box<Expr>,
+        inclusive: bool,
+        body: Vec<Stmt>,
+        span: Span,
+    },
     Return {
         value: Option<Expr>,
         span: Span,
@@ -48,6 +57,7 @@ impl Stmt {
             Self::Let { span, .. }
             | Self::If { span, .. }
             | Self::While { span, .. }
+            | Self::For { span, .. }
             | Self::Return { span, .. }
             | Self::Break { span }
             | Self::Continue { span } => *span,

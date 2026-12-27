@@ -122,6 +122,29 @@ mod tests {
     }
 
     #[test]
+    fn for_loop_runs_with_break_continue_and_nested() {
+        let result = run_source(
+            "fn main() -> i32 { let mut s: i32 = 0; for i in 0..5 { s = s + i; } print(s); \
+             let mut t: i32 = 0; for j in 1..=5 { t = t + j; } print(t); \
+             let mut e: i32 = 0; for k in 0..10 { if k % 2 == 1 { continue; } if k == 8 { break; } e = e + k; } print(e); \
+             return 0; }",
+        )
+        .unwrap();
+        assert_eq!(result.output, "10\n15\n12\n");
+        assert_eq!(result.value, Value::I32(0));
+    }
+
+    #[test]
+    fn for_loop_variable_is_immutable() {
+        let program = parse(
+            "fn main() -> i32 { for i in 0..3 { i = 99; } return 0; }",
+        )
+        .unwrap();
+        assert!(analyze_program(&program).is_err());
+        assert!(run_source("fn main() -> i32 { for i in 0..3 { i = 99; } return 0; }").is_err());
+    }
+
+    #[test]
     fn repl_preserves_bindings() {
         let mut interpreter = Interpreter::new();
         eval_repl_line(&mut interpreter, "let mut x = 2").unwrap();

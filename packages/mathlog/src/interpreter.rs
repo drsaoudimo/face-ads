@@ -179,6 +179,45 @@ impl Interpreter {
                 }
                 Ok(Flow::Normal(last))
             }
+            Stmt::For {
+                var,
+                start,
+                end,
+                inclusive,
+                body,
+                ..
+            } => {
+                let start_value = self.eval_expr(start)?;
+                let end_value = self.eval_expr(end)?;
+                let to_i64 = |value: Value, span: Span| -> Result<i64> {
+                    match value {
+                        Value::I64(v) => Ok(v),
+                        Value::I32(v) => Ok(v as i64),
+                        Value::U8(v) => Ok(v as i64),
+                        _ => Err(MathlogError::at("for-loop bounds must be integers", span)),
+                    }
+                };
+                let start_i = to_i64(start_value, start.span())?;
+                let end_i = to_i64(end_value, end.span())?;
+                let limit = if *inclusive { end_i } else { end_i - 1 };
+                let mut counter = start_i;
+                let mut last = Value::Nil;
+                while counter <= limit {
+                    self.tick(statement.span())?;
+                    self.scopes.push(HashMap::new());
+                    self.define(var, Value::I64(counter), false, statement.span())?;
+                    let flow = self.exec_block(body)?;
+                    self.scopes.pop();
+                    match flow {
+                        Flow::Normal(value) => last = value,
+                        Flow::Continue => {}
+                        Flow::Break => break,
+                        Flow::Return(value) => return Ok(Flow::Return(value)),
+                    }
+                    counter += 1;
+                }
+                Ok(Flow::Normal(last))
+            }
             Stmt::Return { value, span } => {
                 let value = match value {
                     Some(expression) => self.eval_expr(expression)?,
