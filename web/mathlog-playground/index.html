@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>mathlog playground</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px;
+         display: flex; justify-content: center; background: #0b1020; color: #e6e9f0; }
+  .wrap { width: 100%; max-width: 860px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; opacity: .7; font-size: 14px; }
+  textarea { width: 100%; height: 240px; padding: 12px; border-radius: 10px;
+             border: 1px solid #2a3150; background: #111731; color: #e6e9f0;
+             font-family: ui-monospace, monospace; font-size: 14px; line-height: 1.45; box-sizing: border-box; }
+  .bar { margin: 12px 0; display: flex; gap: 10px; align-items: center; }
+  button { padding: 10px 18px; border-radius: 9px; border: 0; background: #3b82f6;
+           color: white; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2563eb; }
+  #output { width: 100%; min-height: 140px; padding: 12px; border-radius: 10px;
+            border: 1px solid #2a3150; background: #0b1020; color: #9fe6b0;
+            font-family: ui-monospace, monospace; font-size: 14px; white-space: pre-wrap;
+            box-sizing: border-box; }
+  .hint { font-size: 12px; opacity: .55; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>mathlog playground</h1>
+    <p class="sub">Write mathlog and run it in your browser (compiled to WASM).</p>
+    <textarea id="code" spellcheck="false">module main;
+
+fn is_divisible(n: i32, d: i32) -> bool {
+    return n % d == 0;
+}
+
+fn main() -> i32 {
+    for i in 1..=15 {
+        if is_divisible(i, 15) {
+            print("FizzBuzz");
+        } else if is_divisible(i, 3) {
+            print("Fizz");
+        } else if is_divisible(i, 5) {
+            print("Buzz");
+        } else {
+            print(i);
+        }
+    }
+    return 0;
+}</textarea>
+    <div class="bar">
+      <button id="run">Run</button>
+      <span id="status" style="font-size:13px;opacity:.7"></span>
+    </div>
+    <pre id="output">output appears here…</pre>
+    <div class="hint">mathlog: i32/i64/u8/f64/bool/string, let/let mut, if/else, while, for (.. / ..=), break/continue, functions, arrays, indexing, len.</div>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>
