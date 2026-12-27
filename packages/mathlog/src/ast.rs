@@ -73,7 +73,11 @@ pub struct Param {
     pub span: Span,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Owned type syntax in the AST. It intentionally is not `Copy`: structured
+/// types such as `Array(Box<Type>)` and generics must be representable without
+/// weakening ownership. A compact `TypeId` interning table can be added later
+/// at the MIR boundary when needed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
     I32,
     I64,
@@ -96,7 +100,7 @@ impl Type {
         }
     }
 
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Self::I32 => "i32",
             Self::I64 => "i64",

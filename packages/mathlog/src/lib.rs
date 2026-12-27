@@ -3,16 +3,40 @@ pub mod ast;
 pub mod error;
 pub mod interpreter;
 pub mod lexer;
+pub mod mir;
 pub mod parser;
+pub mod semantic;
 pub mod span;
+pub mod type_checker;
 pub mod value;
 
 pub use error::{MathlogError, Result};
 pub use interpreter::Interpreter;
 pub use parser::{parse, parse_expression_source};
+pub use semantic::SemanticInfo;
+pub use type_checker::{TypeInfo, ValueType};
 pub use value::Value;
 
 use ast::Program;
+
+#[derive(Clone, Debug)]
+pub struct Analysis {
+    pub semantic: SemanticInfo,
+    pub types: TypeInfo,
+    pub mir: mir::MirModule,
+}
+
+/// Run the complete bootstrap front end through MIR lowering.
+pub fn analyze_program(program: &Program) -> Result<Analysis> {
+    let semantic = semantic::analyze(program)?;
+    let types = type_checker::check(program, &semantic)?;
+    let mir = mir::lower(program, &types)?;
+    Ok(Analysis {
+        semantic,
+        types,
+        mir,
+    })
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunResult {
@@ -28,6 +52,9 @@ pub fn run_source(source: &str) -> Result<RunResult> {
 
 /// Execute an already parsed program with a fresh interpreter.
 pub fn run_program(program: &Program) -> Result<RunResult> {
+    // Keep execution behind the same semantic and type-checking front end as
+    // `mlc check`; the interpreter remains the bootstrap execution backend.
+    let _analysis = analyze_program(program)?;
     let mut interpreter = Interpreter::new();
     let value = interpreter.execute_program(program)?;
     Ok(RunResult {
@@ -101,6 +128,13 @@ mod tests {
         let value = eval_repl_line(&mut interpreter, "x = x + 3").unwrap();
         assert_eq!(value, Value::I32(5));
         assert_eq!(eval_repl_line(&mut interpreter, "x").unwrap(), Value::I32(5));
+    }
+
+    #[test]
+    fn front_end_rejects_errors_before_execution() {
+        let program = parse("let x: i32 = 1.0;").unwrap();
+        assert!(analyze_program(&program).is_err());
+        assert!(run_source("let x: i32 = 1.0;").is_err());
     }
 
     #[test]
