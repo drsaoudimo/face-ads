@@ -120,6 +120,15 @@ impl SemanticAnalyzer {
                     self.loop_depth -= 1;
                     result?;
                 }
+                Stmt::Foreach {
+                    array, body, ..
+                } => {
+                    self.check_expr(array)?;
+                    self.loop_depth += 1;
+                    let result = self.check_statements(body, false);
+                    self.loop_depth -= 1;
+                    result?;
+                }
                 Stmt::Return { value, .. } => {
                     if self.function_depth == 0 {
                         return Err(MathlogError::at(
@@ -224,6 +233,7 @@ pub fn always_returns(statements: &[Stmt]) -> bool {
             | Stmt::Function(_)
             | Stmt::While { .. }
             | Stmt::For { .. }
+            | Stmt::Foreach { .. }
             | Stmt::Break { .. }
             | Stmt::Continue { .. } => false,
         };

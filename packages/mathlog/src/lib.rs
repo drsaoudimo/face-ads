@@ -145,6 +145,28 @@ mod tests {
     }
 
     #[test]
+    fn compound_assignment_works() {
+        let result = run_source(
+            "fn main() -> i32 { let mut x: i32 = 1; x += 2; x *= 3; x -= 4; x /= 2; x %= 3; print(x); return 0; }",
+        )
+        .unwrap();
+        assert_eq!(result.output, "2\n");
+        assert_eq!(result.value, Value::I32(0));
+    }
+
+    #[test]
+    fn foreach_over_array_works() {
+        let result = run_source(
+            "fn main() -> i32 { let fruits = [\"a\", \"b\", \"c\"]; let mut n: i32 = 0; foreach f in fruits { n = n + 1; } print(n); \
+             let mut evens: i32 = 0; foreach v in [1, 2, 3, 4, 5, 6] { if v % 2 == 1 { continue; } if v == 6 { break; } evens = evens + v; } print(evens); \
+             let mut acc: i32 = 0; foreach x in [1, 2, 3, 4] { acc += x; } print(acc); return 0; }",
+        )
+        .unwrap();
+        assert_eq!(result.output, "3\n6\n10\n");
+        assert_eq!(result.value, Value::I32(0));
+    }
+
+    #[test]
     fn repl_preserves_bindings() {
         let mut interpreter = Interpreter::new();
         eval_repl_line(&mut interpreter, "let mut x = 2").unwrap();

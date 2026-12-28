@@ -16,6 +16,7 @@ pub enum TokenKind {
     Else,
     While,
     For,
+    Foreach,
     Return,
     Break,
     Continue,
@@ -24,10 +25,15 @@ pub enum TokenKind {
     False,
 
     Plus,
+    PlusEq,
     Minus,
+    MinusEq,
     Star,
+    StarEq,
     Slash,
+    SlashEq,
     Percent,
+    PercentEq,
     Bang,
     Equal,
     EqualEqual,
@@ -111,14 +117,26 @@ impl<'a> Lexer<'a> {
                         TokenKind::Dot
                     }
                 }
-                '+' => self.single(TokenKind::Plus),
-                '*' => self.single(TokenKind::Star),
-                '%' => self.single(TokenKind::Percent),
+                '+' => {
+                    self.pos += 1;
+                    if self.peek_byte() == Some(b'=') { self.pos += 1; TokenKind::PlusEq } else { TokenKind::Plus }
+                }
+                '*' => {
+                    self.pos += 1;
+                    if self.peek_byte() == Some(b'=') { self.pos += 1; TokenKind::StarEq } else { TokenKind::Star }
+                }
+                '%' => {
+                    self.pos += 1;
+                    if self.peek_byte() == Some(b'=') { self.pos += 1; TokenKind::PercentEq } else { TokenKind::Percent }
+                }
                 '-' => {
                     self.pos += 1;
                     if self.peek_byte() == Some(b'>') {
                         self.pos += 1;
                         TokenKind::Arrow
+                    } else if self.peek_byte() == Some(b'=') {
+                        self.pos += 1;
+                        TokenKind::MinusEq
                     } else {
                         TokenKind::Minus
                     }
@@ -126,7 +144,7 @@ impl<'a> Lexer<'a> {
                 '/' => {
                     // Comments were consumed above; this is division.
                     self.pos += 1;
-                    TokenKind::Slash
+                    if self.peek_byte() == Some(b'=') { self.pos += 1; TokenKind::SlashEq } else { TokenKind::Slash }
                 }
                 '!' => {
                     self.pos += 1;
@@ -289,6 +307,7 @@ impl<'a> Lexer<'a> {
             "else" => TokenKind::Else,
             "while" => TokenKind::While,
             "for" => TokenKind::For,
+            "foreach" => TokenKind::Foreach,
             "in" => TokenKind::In,
             "return" => TokenKind::Return,
             "break" => TokenKind::Break,

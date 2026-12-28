@@ -39,6 +39,13 @@ pub enum Stmt {
         body: Vec<Stmt>,
         span: Span,
     },
+    Foreach {
+        var: String,
+        var_span: Span,
+        array: Box<Expr>,
+        body: Vec<Stmt>,
+        span: Span,
+    },
     Return {
         value: Option<Expr>,
         span: Span,
@@ -58,6 +65,7 @@ impl Stmt {
             | Self::If { span, .. }
             | Self::While { span, .. }
             | Self::For { span, .. }
+            | Self::Foreach { span, .. }
             | Self::Return { span, .. }
             | Self::Break { span }
             | Self::Continue { span } => *span,

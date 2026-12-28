@@ -286,6 +286,12 @@ impl<'a> MirBuilder<'a> {
                 body,
                 ..
             } => self.lower_for(var, start, end, *inclusive, body),
+            Stmt::Foreach {
+                var,
+                array,
+                body,
+                ..
+            } => self.lower_foreach(var, array, body),
             Stmt::Return { value, span } => {
                 let return_value = match value {
                     Some(expression) => {
@@ -436,6 +442,102 @@ impl<'a> MirBuilder<'a> {
             value: MirOperand::Temp(inc_temp),
         });
         self.set_terminator(MirTerminator::Jump(condition_block))?;
+        self.current = end_block;
+        Ok(())
+    }
+
+    fn lower_foreach(&mut self, var: &str, array: &Expr, body: &[Stmt]) -> Result<()> {
+        let (array_operand, array_ty) = self.lower_expr(array)?;
+        let elem_ty = match &array_ty {
+            ValueType::Array(elem) => elem.as_ref().clone(),
+            _ => ValueType::I64,
+        };
+        // element local (mutable in MIR; the source treats it as immutable per iteration)
+        let default = match elem_ty {
+            ValueType::I32 => MirOperand::Constant(MirConstant::I32(0)),
+            ValueType::U8 => MirOperand::Constant(MirConstant::U8(0)),
+            ValueType::F64 => MirOperand::Constant(MirConstant::F64(0.0)),
+            ValueType::Bool => MirOperand::Constant(MirConstant::Bool(false)),
+            ValueType::String => MirOperand::Constant(MirConstant::String(String::new())),
+            _ => MirOperand::Nil,
+        };
+        self.emit(MirInstruction::Let {
+            name: var.to_string(),
+            ty: elem_ty.clone(),
+            mutable: true,
+            value: default,
+        });
+        let index_name = format!("__ml_idx_{}", self.blocks.len());
+        self.emit(MirInstruction::Let {
+            name: index_name.clone(),
+            ty: ValueType::I64,
+            mutable: true,
+            value: MirOperand::Constant(MirConstant::I64(0)),
+        });
+
+        let cond_block = self.fresh_block();
+        let body_block = self.fresh_block();
+        let inc_block = self.fresh_block();
+        let end_block = self.fresh_block();
+        self.set_terminator(MirTerminator::Jump(cond_block))?;
+
+        self.current = cond_block;
+        let len_result = self.fresh_temp(ValueType::I64);
+        self.emit(MirInstruction::Call {
+            result: len_result,
+            function: "len".to_string(),
+            args: vec![array_operand.clone()],
+            ty: ValueType::I64,
+        });
+        let cond_temp = self.fresh_temp(ValueType::Bool);
+        self.emit(MirInstruction::Binary {
+            result: cond_temp,
+            op: MirBinaryOp::Less,
+            left: MirOperand::Local(index_name.clone()),
+            right: MirOperand::Temp(len_result),
+            ty: ValueType::Bool,
+        });
+        self.set_terminator(MirTerminator::Branch {
+            condition: MirOperand::Temp(cond_temp),
+            then_block: body_block,
+            else_block: end_block,
+        })?;
+
+        self.loop_stack.push(LoopBlocks {
+            continue_block: inc_block,
+            break_block: end_block,
+        });
+        self.current = body_block;
+        let elem_result = self.fresh_temp(elem_ty.clone());
+        self.emit(MirInstruction::Index {
+            result: elem_result,
+            target: array_operand.clone(),
+            index: MirOperand::Local(index_name.clone()),
+            ty: elem_ty.clone(),
+        });
+        self.emit(MirInstruction::Assign {
+            name: var.to_string(),
+            value: MirOperand::Temp(elem_result),
+        });
+        let result = self.lower_statements(body);
+        self.loop_stack.pop();
+        result?;
+        self.ensure_jump(inc_block)?;
+
+        self.current = inc_block;
+        let inc_temp = self.fresh_temp(ValueType::I64);
+        self.emit(MirInstruction::Binary {
+            result: inc_temp,
+            op: MirBinaryOp::Add,
+            left: MirOperand::Local(index_name.clone()),
+            right: MirOperand::Constant(MirConstant::I64(1)),
+            ty: ValueType::I64,
+        });
+        self.emit(MirInstruction::Assign {
+            name: index_name.clone(),
+            value: MirOperand::Temp(inc_temp),
+        });
+        self.set_terminator(MirTerminator::Jump(cond_block))?;
         self.current = end_block;
         Ok(())
     }

@@ -64,6 +64,9 @@ impl Parser {
         if self.check(&TokenKind::For) {
             return self.parse_for();
         }
+        if self.check(&TokenKind::Foreach) {
+            return self.parse_foreach();
+        }
         if self.check(&TokenKind::Return) {
             return self.parse_return();
         }
@@ -227,6 +230,21 @@ impl Parser {
         })
     }
 
+    fn parse_foreach(&mut self) -> Result<Stmt> {
+        let foreach_token = self.expect(TokenKind::Foreach, "'foreach'")?;
+        let var = self.expect_identifier("loop variable")?;
+        self.expect(TokenKind::In, "'in' after loop variable")?;
+        let array = self.parse_expression()?;
+        let (body, body_span) = self.parse_block()?;
+        Ok(Stmt::Foreach {
+            var: var.0,
+            var_span: var.1,
+            array: Box::new(array),
+            body,
+            span: foreach_token.span.merge(body_span),
+        })
+    }
+
     fn parse_return(&mut self) -> Result<Stmt> {
         let return_token = self.expect(TokenKind::Return, "'return'")?;
         let value = if self.check(&TokenKind::Semicolon) || self.check(&TokenKind::RightBrace) {
@@ -274,6 +292,29 @@ impl Parser {
 
     fn parse_assignment(&mut self) -> Result<Expr> {
         let target = self.parse_or()?;
+        let compound = match self.peek().kind {
+            TokenKind::PlusEq => Some(BinaryOp::Add),
+            TokenKind::MinusEq => Some(BinaryOp::Subtract),
+            TokenKind::StarEq => Some(BinaryOp::Multiply),
+            TokenKind::SlashEq => Some(BinaryOp::Divide),
+            TokenKind::PercentEq => Some(BinaryOp::Remainder),
+            _ => None,
+        };
+        if let Some(op) = compound {
+            let (name, var_span) = match &target {
+                Expr::Variable { name, span } => (name.clone(), *span),
+                _ => return Err(self.error_here("compound assignment target must be a variable")),
+            };
+            self.advance(); // consume the compound operator
+            let value = self.parse_assignment()?;
+            let span = var_span.merge(value.span());
+            let rhs = Expr::Binary { op, left: Box::new(target), right: Box::new(value), span };
+            return Ok(Expr::Assign {
+                target: Box::new(Expr::Variable { name, span: var_span }),
+                value: Box::new(rhs),
+                span,
+            });
+        }
         if self.consume(&TokenKind::Equal) {
             let value = self.parse_assignment()?;
             let span = target.span().merge(value.span());

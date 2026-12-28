@@ -268,6 +268,27 @@ impl TypeChecker<'_> {
                 self.loop_depth -= 1;
                 result
             }
+            Stmt::Foreach {
+                var,
+                var_span,
+                array,
+                body,
+                ..
+            } => {
+                let array_type = self.check_expr(array)?;
+                let elem_ty = match &array_type {
+                    ValueType::Array(elem) => elem.as_ref().clone(),
+                    ValueType::Unknown => ValueType::I64,
+                    _ => return Err(MathlogError::at("foreach iterates an array", array.span())),
+                };
+                self.loop_depth += 1;
+                self.scopes.push(HashMap::new());
+                self.define(var, elem_ty, false, *var_span)?;
+                let result = self.check_statements(body);
+                self.scopes.pop();
+                self.loop_depth -= 1;
+                result
+            }
             Stmt::Return { value, span } => {
                 let Some(function) = self.current_function.clone() else {
                     return Err(MathlogError::at(

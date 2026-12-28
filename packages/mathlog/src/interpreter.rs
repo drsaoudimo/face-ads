@@ -218,6 +218,33 @@ impl Interpreter {
                 }
                 Ok(Flow::Normal(last))
             }
+            Stmt::Foreach {
+                var,
+                array,
+                body,
+                ..
+            } => {
+                let array_value = self.eval_expr(array)?;
+                let items = match array_value {
+                    Value::Array(values) => values,
+                    _ => return Err(MathlogError::at("foreach iterates an array", array.span())),
+                };
+                let mut last = Value::Nil;
+                for index in 0..items.len() {
+                    self.tick(statement.span())?;
+                    self.scopes.push(HashMap::new());
+                    self.define(var, items[index].clone(), false, statement.span())?;
+                    let flow = self.exec_block(body)?;
+                    self.scopes.pop();
+                    match flow {
+                        Flow::Normal(value) => last = value,
+                        Flow::Continue => {}
+                        Flow::Break => break,
+                        Flow::Return(value) => return Ok(Flow::Return(value)),
+                    }
+                }
+                Ok(Flow::Normal(last))
+            }
             Stmt::Return { value, span } => {
                 let value = match value {
                     Some(expression) => self.eval_expr(expression)?,
